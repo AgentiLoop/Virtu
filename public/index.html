@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Virtu — Community Forum</title>
+  <meta name="description" content="Virtu is a community forum where you sign in with a passkey — no passwords.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💠</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#/"><span class="logo">V</span><span>Virtu</span></a>
+      <nav class="nav">
+        <a href="#/">Forums</a>
+        <a href="#/members">Members</a>
+        <form class="search" id="searchForm"><input id="searchInput" type="search" placeholder="Search…" aria-label="Search"></form>
+      </nav>
+      <div id="userArea" class="user-area"></div>
+    </div>
+  </header>
+
+  <main class="wrap" id="app"><div class="loading">Loading…</div></main>
+
+  <footer class="wrap footer">
+    Virtu · passkey-secured community · <a href="https://chat.xcf.ai">chat.xcf.ai</a>
+  </footer>
+
+  <dialog id="authDialog">
+    <form method="dialog" class="auth" id="authForm">
+      <button class="close" value="cancel" aria-label="Close">×</button>
+      <h2>🔐 Sign in to Virtu</h2>
+      <p class="muted">Virtu uses <strong>passkeys</strong> — Face ID, Touch ID, Windows Hello or a security key. No passwords.</p>
+      <label>Username
+        <input id="authUsername" autocomplete="username webauthn" maxlength="24" placeholder="optional for sign in">
+      </label>
+      <div class="emoji-row" id="emojiRow" aria-label="Pick an avatar"></div>
+      <div class="auth-actions">
+        <button type="button" class="btn primary" id="signInBtn">Sign in with passkey</button>
+        <button type="button" class="btn" id="registerBtn">Create account</button>
+      </div>
+      <p class="status" id="authStatus"></p>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "virtu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Virtu — a passkey-secured forum on Cloudflare Workers, D1 and R2",
+  "scripts": {
+    "dev": "wrangler dev --port 8799 --local-upstream localhost:8799",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute virtu --local --file=schema.sql",
+    "db:init:remote": "wrangler d1 execute virtu --remote --file=schema.sql",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

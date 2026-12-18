@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "virtu",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "routes": [{ "pattern": "virtu.xcf.ai", "custom_domain": true }],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/webauthn/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "virtu", "database_id": "71d6ccca-df83-436f-b2c7-bf008c01f7a5" }
+  ],
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "virtu-attachments" }],
+  "observability": { "enabled": true }
+}
