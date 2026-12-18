@@ -156,6 +156,23 @@ test('passkey registration + sign-in, forum flow, attachments', async () => {
   const staffCat = forum.data.sections.flatMap((s) => s.categories).find((c) => c.staff_only);
   if (staffCat) assert.equal((await bob.req(`/api/categories/${staffCat.id}/threads`, { method: 'POST', body: { title: 'nope', body: 'nope' } })).status, 403);
 
+  // editing: add a new image attachment and remove the old file
+  const up2 = await alice.req('/api/attachments', { method: 'POST', raw: enc.encode('fake png bytes'), headers: { 'content-type': 'image/png', 'x-filename': 'pic.png' } });
+  assert.equal(up2.status, 200, JSON.stringify(up2.data));
+  const ed = await alice.req(`/api/posts/${firstPostId}`, { method: 'PATCH', body: { body: 'Edited', attachments: [up2.data.id], remove_attachments: [up.data.id] } });
+  assert.equal(ed.status, 200, JSON.stringify(ed.data));
+  const t3 = await alice.req(`/api/threads/${nt.data.thread_id}`);
+  assert.deepEqual(t3.data.posts[0].attachments.map((a) => a.id), [up2.data.id]);
+  assert.equal((await anon.req(`/api/attachments/${up.data.id}`)).status, 404);
+  // bob cannot remove alice's attachments by editing his own post
+  await bob.req(`/api/posts/${rp.data.post_id}`, { method: 'PATCH', body: { body: 'Welcome!', remove_attachments: [up2.data.id] } });
+  assert.equal((await alice.req(`/api/threads/${nt.data.thread_id}`)).data.posts[0].attachments.length, 1);
+  // images can be viewed inline (enlarged view) and downloaded
+  const inl = await anon.req(`/api/attachments/${up2.data.id}?inline`);
+  assert.match(inl.headers.get('content-disposition'), /^inline/);
+  assert.equal(inl.headers.get('content-type'), 'image/png');
+  assert.match((await anon.req(`/api/attachments/${up2.data.id}`)).headers.get('content-disposition'), /^attachment/);
+
   // sign out, sign back in with discoverable credential (no username) and with username
   await bob.req('/api/logout', { method: 'POST' });
   assert.equal((await bob.req('/api/me')).data.user, null);

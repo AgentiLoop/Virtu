@@ -250,7 +250,7 @@ function renderUserArea() {
 
 // ------------------------------------------------------------- composer with attachments
 
-function composer({ title = false, heading, submitLabel, initial = '', onSubmit }) {
+function composer({ title = false, heading, submitLabel, initial = '', existing = [], onSubmit, onCancel }) {
   const el = document.createElement('div');
   el.className = 'composer';
   if (!state.user) {
@@ -268,16 +268,25 @@ function composer({ title = false, heading, submitLabel, initial = '', onSubmit 
         <label class="btn sm file-btn" style="margin:0">📎 Attach files<input type="file" multiple></label>
         <span class="hint">Up to 10 files, 25 MB each</span>
       </div>
-      <button class="btn primary" data-submit>${esc(submitLabel)}</button>
+      <span>${onCancel ? '<button class="btn" data-cancel>Cancel</button> ' : ''}<button class="btn primary" data-submit>${esc(submitLabel)}</button></span>
     </div>`;
   const ta = el.querySelector('textarea');
   ta.value = initial;
   const uploadsEl = el.querySelector('.uploads');
   const uploads = []; // { id, filename, pending }
+  const removed = []; // ids of existing attachments to drop on save
+  let kept = existing.length;
+  for (const a of existing) {
+    const chip = document.createElement('span');
+    chip.className = 'upload-chip';
+    chip.innerHTML = `${fileIcon(a.content_type, a.filename)} ${esc(a.filename)} <span class="muted">${size(a.size)}</span> <button class="link-btn danger" title="Remove">✕</button>`;
+    chip.querySelector('button').onclick = () => { removed.push(a.id); kept--; chip.remove(); };
+    uploadsEl.append(chip);
+  }
 
   async function addFiles(files) {
     for (const file of files) {
-      if (uploads.length >= 10) { toast('Maximum 10 attachments per post', 'error'); break; }
+      if (uploads.length + kept >= 10) { toast('Maximum 10 attachments per post', 'error'); break; }
       if (file.size > 25 * 1024 * 1024) { toast(`${file.name} is larger than 25 MB`, 'error'); continue; }
       const entry = { filename: file.name, pending: true };
       uploads.push(entry);
@@ -311,6 +320,12 @@ function composer({ title = false, heading, submitLabel, initial = '', onSubmit 
   ta.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } });
   ta.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); addFiles(f); } });
 
+  if (onCancel) {
+    el.querySelector('[data-cancel]').onclick = () => {
+      for (const u of uploads) if (u.id) api(`/api/attachments/${u.id}`, { method: 'DELETE' }).catch(() => {});
+      onCancel();
+    };
+  }
   const btn = el.querySelector('[data-submit]');
   btn.onclick = async () => {
     if (uploads.some((u) => u.pending)) return toast('Wait for uploads to finish', 'error');
@@ -320,6 +335,7 @@ function composer({ title = false, heading, submitLabel, initial = '', onSubmit 
         title: title ? el.querySelector('input[name=title]').value : undefined,
         body: ta.value,
         attachments: uploads.map((u) => u.id),
+        removed,
       });
     } catch (e) {
       toast(e.message, 'error');
@@ -411,9 +427,9 @@ async function viewNewThread(catId) {
 function attachmentHtml(a) {
   const href = `/api/attachments/${a.id}`;
   if (isImage(a.content_type)) {
-    return `<a class="attachment image" href="${href}" download title="Download ${esc(a.filename)}">
+    return `<a class="attachment image" href="${href}?inline" data-lightbox="${a.id}" data-name="${esc(a.filename)}" data-meta="${size(a.size)} · ${a.downloads} downloads" title="View ${esc(a.filename)}">
       <img src="${href}?inline" alt="${esc(a.filename)}" loading="lazy">
-      <span class="fmeta">⬇️ ${esc(a.filename)} · ${size(a.size)} · ${a.downloads} downloads</span></a>`;
+      <span class="fmeta">🔍 ${esc(a.filename)} · ${size(a.size)} · ${a.downloads} downloads</span></a>`;
   }
   return `<a class="attachment" href="${href}" download>
     <span style="font-size:24px">${fileIcon(a.content_type, a.filename)}</span>
@@ -524,8 +540,10 @@ function editPost(p) {
     heading: 'Edit post',
     submitLabel: 'Save',
     initial: p.body,
+    existing: p.attachments,
+    onCancel: router,
     onSubmit: async (d) => {
-      await api(`/api/posts/${p.id}`, { method: 'PATCH', body: { body: d.body, attachments: d.attachments } });
+      await api(`/api/posts/${p.id}`, { method: 'PATCH', body: { body: d.body, attachments: d.attachments, remove_attachments: d.removed } });
       toast('Saved');
       router();
     },
@@ -756,6 +774,24 @@ $('#searchForm').onsubmit = (e) => {
   const q = $('#searchInput').value.trim();
   if (q) location.hash = `#/search?q=${encodeURIComponent(q)}`;
 };
+
+// ------------------------------------------------------------- image lightbox
+
+const lightbox = $('#lightbox');
+document.addEventListener('click', (e) => {
+  const l = e.target.closest('[data-lightbox]');
+  if (!l) return;
+  e.preventDefault();
+  $('#lbImg').src = `/api/attachments/${l.dataset.lightbox}?inline`;
+  $('#lbImg').alt = l.dataset.name;
+  $('#lbName').textContent = `${l.dataset.name} · ${l.dataset.meta}`;
+  $('#lbDownload').href = `/api/attachments/${l.dataset.lightbox}`;
+  $('#lbDownload').download = l.dataset.name;
+  lightbox.showModal();
+});
+$('#lbClose').onclick = () => lightbox.close();
+lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+lightbox.addEventListener('close', () => $('#lbImg').removeAttribute('src'));
 
 window.addEventListener('hashchange', router);
 loadMe().catch(() => renderUserArea()).finally(router);

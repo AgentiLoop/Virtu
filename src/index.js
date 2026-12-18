@@ -477,8 +477,16 @@ async function route(request, env, url) {
     if (!post) throw new HttpError('Post not found', 404);
     if (!isStaff(user) && post.user_id !== user.id) throw new HttpError('Not allowed', 403);
     const b = await body();
-    await env.DB.prepare('UPDATE posts SET body = ?, edited_at = ? WHERE id = ?').bind(text(b.body, 'Post', 1, 20000), now(), post.id).run();
-    await linkAttachments(env, b.attachments, post.id, post.user_id);
+    const content = text(b.body, 'Post', 1, 20000);
+    const remove = (Array.isArray(b.remove_attachments) ? b.remove_attachments : [])
+      .filter((x) => typeof x === 'string' && /^[A-Za-z0-9_-]+$/.test(x)).slice(0, 50);
+    if (remove.length) {
+      const where = `post_id = ? AND id IN (${remove.map(() => '?').join(',')})`;
+      await deleteAttachmentObjects(env, where, [post.id, ...remove]);
+      await env.DB.prepare(`DELETE FROM attachments WHERE ${where}`).bind(post.id, ...remove).run();
+    }
+    await env.DB.prepare('UPDATE posts SET body = ?, edited_at = ? WHERE id = ?').bind(content, now(), post.id).run();
+    await linkAttachments(env, b.attachments, post.id, user.id);
     return json({ success: true });
   }
 
